@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeft, Save, FileText, MessageSquare } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, Save, FileText, MessageSquare, Download } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { Bill, BillItem, Customer } from '../types';
 import { formatCurrency, getTodayISO } from '../utils/formatters';
@@ -8,6 +8,7 @@ import { sendViaWhatsApp } from '../utils/whatsapp';
 import { generateQRDataURL } from '../pdf/generateQR';
 import BillPDFDocument from '../pdf/BillPDF';
 import { pdf } from '@react-pdf/renderer';
+import { createUpiPaymentLink } from '../utils/upi';
 
 interface BillFormProps {
   initialData?: Bill;
@@ -17,7 +18,7 @@ function createEmptyItem(): BillItem {
   return {
     id: crypto.randomUUID(),
     description: '',
-    quantity: 1,
+    quantity: 0,
     price: 0,
     total: 0,
   };
@@ -54,16 +55,7 @@ export default function BillForm({ initialData }: BillFormProps) {
     customerName?: string;
     items?: string;
   }>({});
-
-  // Recalculate totals whenever items change
-  useEffect(() => {
-    setItems((prev) =>
-      prev.map((item) => ({
-        ...item,
-        total: item.quantity * item.price,
-      }))
-    );
-  }, [items]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
 
@@ -152,10 +144,29 @@ export default function BillForm({ initialData }: BillFormProps) {
     const qrDataUrl = profile.upiId
       ? await generateQRDataURL(profile.upiId, profile.name, bill.subtotal)
       : '';
+    const upiPaymentLink = profile.upiId
+      ? createUpiPaymentLink(profile.upiId, profile.name, bill.subtotal)
+      : '';
     const blob = await pdf(
-      <BillPDFDocument bill={bill} profile={profile} qrDataUrl={qrDataUrl} />
+      <BillPDFDocument
+        bill={bill}
+        profile={profile}
+        qrDataUrl={qrDataUrl}
+        upiPaymentLink={upiPaymentLink}
+      />
     ).toBlob();
     return blob;
+  };
+
+  const downloadPDF = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // --- Action handlers ---
@@ -164,43 +175,72 @@ export default function BillForm({ initialData }: BillFormProps) {
     if (!validate()) return;
 
     const bill = buildBill(initialData);
-
+    setIsSubmitting(true);
     if (initialData) {
-      updateBill(initialData.id, {
+      void updateBill(initialData.id, {
         customer: bill.customer,
         items: bill.items,
         subtotal: bill.subtotal,
         date: bill.date,
-      });
+      }).finally(() => setIsSubmitting(false));
     } else {
-      addBill(bill);
+      void addBill(bill).finally(() => setIsSubmitting(false));
     }
-
     navigate('/');
   };
 
   const handleSaveAndViewPDF = async () => {
     if (!validate()) return;
+    setIsSubmitting(true);
 
     const bill = buildBill(initialData);
-
-    if (initialData) {
-      updateBill(initialData.id, {
-        customer: bill.customer,
-        items: bill.items,
-        subtotal: bill.subtotal,
-        date: bill.date,
-      });
-    } else {
-      addBill(bill);
-    }
-
     try {
+      if (initialData) {
+        void updateBill(initialData.id, {
+          customer: bill.customer,
+          items: bill.items,
+          subtotal: bill.subtotal,
+          date: bill.date,
+        });
+      } else {
+        void addBill(bill);
+      }
+
       const blob = await generatePDFBlob(bill);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank');
     } catch (err) {
       console.error('PDF generation failed:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+    navigate('/');
+  };
+
+  const handleSaveAndDownloadPDF = async () => {
+    if (!validate()) return;
+    setIsSubmitting(true);
+
+    const bill = buildBill(initialData);
+    try {
+      if (initialData) {
+        void updateBill(initialData.id, {
+          customer: bill.customer,
+          items: bill.items,
+          subtotal: bill.subtotal,
+          date: bill.date,
+        });
+      } else {
+        void addBill(bill);
+      }
+
+      const blob = await generatePDFBlob(bill);
+      const fileName = `Bill_${bill.billNumber}_${bill.customer.name || 'customer'}.pdf`;
+      downloadPDF(blob, fileName);
+    } catch (err) {
+      console.error('PDF download failed:', err);
+    } finally {
+      setIsSubmitting(false);
     }
 
     navigate('/');
@@ -208,21 +248,21 @@ export default function BillForm({ initialData }: BillFormProps) {
 
   const handleSaveAndSendWhatsApp = async () => {
     if (!validate()) return;
+    setIsSubmitting(true);
 
     const bill = buildBill(initialData);
-
-    if (initialData) {
-      updateBill(initialData.id, {
-        customer: bill.customer,
-        items: bill.items,
-        subtotal: bill.subtotal,
-        date: bill.date,
-      });
-    } else {
-      addBill(bill);
-    }
-
     try {
+      if (initialData) {
+        void updateBill(initialData.id, {
+          customer: bill.customer,
+          items: bill.items,
+          subtotal: bill.subtotal,
+          date: bill.date,
+        });
+      } else {
+        void addBill(bill);
+      }
+
       const blob = await generatePDFBlob(bill);
       const fileName = `Bill_${bill.billNumber}_${bill.customer.name}.pdf`;
       await sendViaWhatsApp(
@@ -234,6 +274,8 @@ export default function BillForm({ initialData }: BillFormProps) {
       );
     } catch (err) {
       console.error('WhatsApp send failed:', err);
+    } finally {
+      setIsSubmitting(false);
     }
 
     navigate('/');
@@ -358,12 +400,12 @@ export default function BillForm({ initialData }: BillFormProps) {
                       type="number"
                       className="input-field text-center"
                       min={1}
-                      value={item.quantity}
+                      value={item.quantity || ''}
                       onChange={(e) =>
                         handleItemChange(
                           index,
                           'quantity',
-                          Math.max(1, parseInt(e.target.value) || 1)
+                          Math.max(0, parseInt(e.target.value, 10) || 0)
                         )
                       }
                     />
@@ -373,7 +415,7 @@ export default function BillForm({ initialData }: BillFormProps) {
                       type="number"
                       className="input-field"
                       min={0}
-                      value={item.price}
+                      value={item.price || ''}
                       onChange={(e) =>
                         handleItemChange(
                           index,
@@ -439,12 +481,12 @@ export default function BillForm({ initialData }: BillFormProps) {
                     type="number"
                     className="input-field text-center"
                     min={1}
-                    value={item.quantity}
+                    value={item.quantity || ''}
                     onChange={(e) =>
                       handleItemChange(
                         index,
                         'quantity',
-                        Math.max(1, parseInt(e.target.value) || 1)
+                        Math.max(0, parseInt(e.target.value, 10) || 0)
                       )
                     }
                   />
@@ -457,7 +499,7 @@ export default function BillForm({ initialData }: BillFormProps) {
                     type="number"
                     className="input-field"
                     min={0}
-                    value={item.price}
+                    value={item.price || ''}
                     onChange={(e) =>
                       handleItemChange(
                         index,
@@ -501,22 +543,32 @@ export default function BillForm({ initialData }: BillFormProps) {
       <div className="sticky bottom-16 md:bottom-0 z-40 bg-white border-t border-stone-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] py-3 px-4 -mx-4 -mb-4 rounded-b-none">
         <div className="max-w-5xl mx-auto space-y-2">
           {/* Primary row */}
-          <button onClick={handleSave} className="btn-primary w-full">
+          <button onClick={() => void handleSave()} className="btn-primary w-full" disabled={isSubmitting}>
             <Save size={18} />
-            Save Bill
+            {isSubmitting ? 'Saving...' : 'Save Bill'}
           </button>
           {/* Secondary row */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
-              onClick={handleSaveAndViewPDF}
+              onClick={() => void handleSaveAndViewPDF()}
               className="btn-secondary text-sm !py-2.5"
+              disabled={isSubmitting}
             >
               <FileText size={16} />
-              Save &amp; Generate PDF
+              View PDF
             </button>
             <button
-              onClick={handleSaveAndSendWhatsApp}
+              onClick={() => void handleSaveAndDownloadPDF()}
+              className="btn-secondary text-sm !py-2.5"
+              disabled={isSubmitting}
+            >
+              <Download size={16} />
+              Download PDF
+            </button>
+            <button
+              onClick={() => void handleSaveAndSendWhatsApp()}
               className="btn-secondary text-sm !py-2.5 !bg-emerald-50 hover:!bg-emerald-100 active:!bg-emerald-200 !text-emerald-700"
+              disabled={isSubmitting}
             >
               <MessageSquare size={16} />
               Save &amp; WhatsApp

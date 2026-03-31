@@ -35,6 +35,7 @@ function formatDate(dateStr: string): string {
 interface QuotationPDFProps {
   quotation: Quotation;
   profile: Profile;
+  upiPaymentLink: string;
 }
 
 // ── Styles ───────────────────────────────────────────────────────────
@@ -190,6 +191,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1E293B',
   },
+  payLink: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+    textAlign: 'center',
+    marginTop: 12,
+  },
   disclaimer: {
     fontSize: 9,
     color: '#94A3B8',
@@ -211,6 +219,7 @@ const styles = StyleSheet.create({
 export default function QuotationPDFDocument({
   quotation,
   profile,
+  upiPaymentLink,
 }: QuotationPDFProps) {
   const visibleItems = quotation.items.filter(
     (item) => item.quantity > 0 && item.price > 0,
@@ -313,6 +322,12 @@ export default function QuotationPDFDocument({
             {formatAmount(quotation.subtotal)}
           </Text>
         </View>
+
+        {/* {upiPaymentLink ? (
+          <Link src={upiPaymentLink} style={styles.payLink}>
+            Pay this amount via UPI
+          </Link>
+        ) : null} */}
 
         <Text style={styles.disclaimer}>
           Note: This is a quotation. Prices may vary based on final work scope.

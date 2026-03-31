@@ -23,6 +23,7 @@ export default function Settings() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
@@ -57,9 +58,16 @@ export default function Settings() {
     }
   }, [importSuccess]);
 
-  const handleSaveProfile = () => {
-    setProfile({ name, phone, address, upiId, logo });
-    setShowSuccess('Profile saved successfully!');
+  const handleSaveProfile = async () => {
+    setIsSaving(true);
+    try {
+      await setProfile({ name, phone, address, upiId, logo });
+      setShowSuccess('Profile saved successfully!');
+    } catch {
+      setShowSuccess('Failed to save profile.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -100,9 +108,9 @@ export default function Settings() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
       const json = reader.result as string;
-      const success: boolean = importData(json);
+      const success = await importData(json);
       if (success) {
         setImportSuccess('Data imported successfully!');
       } else {
@@ -115,8 +123,8 @@ export default function Settings() {
     e.target.value = '';
   };
 
-  const handleClearAll = () => {
-    clearAllData();
+  const handleClearAll = async () => {
+    await clearAllData();
     setShowClearConfirm(false);
   };
 
@@ -278,11 +286,12 @@ export default function Settings() {
           <div className="pt-2">
             <button
               type="button"
-              onClick={handleSaveProfile}
+              onClick={() => void handleSaveProfile()}
               className="btn-primary w-full flex items-center justify-center gap-2"
+              disabled={isSaving}
             >
               <Save size={18} />
-              Save Profile
+              {isSaving ? 'Saving...' : 'Save Profile'}
             </button>
             {showSuccess && (
               <p className="text-sm text-emerald-600 mt-2 text-center font-medium">

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@react-pdf/renderer": "^3.4.0",
+    "@supabase/supabase-js": "^2.101.0",
     "date-fns": "^3.6.0",
     "lucide-react": "^0.372.0",
     "qrcode": "^1.5.4",

@@ -39,13 +39,22 @@ const colorMap = {
 export default function StatCard({ title, value, icon: Icon, color = 'amber' }: StatCardProps) {
   const colors = colorMap[color];
   return (
-    <div className={`card flex items-center gap-3 ${colors.bg} border-transparent`}>
-      <div className={`w-11 h-11 rounded-xl ${colors.iconBg} flex items-center justify-center flex-shrink-0 shadow-sm`}>
-        <Icon size={20} className="text-white" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-slate-500 truncate">{title}</p>
-        <p className={`text-lg font-bold ${colors.text} truncate`}>{value}</p>
+    <div className={`card h-full min-w-0 p-3 sm:p-4 ${colors.bg} border-transparent`}>
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500 leading-4 pr-1">
+            {title}
+          </p>
+          <p
+            className={`mt-3 text-[15px] sm:text-lg font-bold ${colors.text} leading-none whitespace-nowrap tracking-tight`}
+            title={String(value)}
+          >
+            {value}
+          </p>
+        </div>
+        <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${colors.iconBg} flex items-center justify-center flex-shrink-0 shadow-sm`}>
+          <Icon size={18} className="text-white sm:w-5 sm:h-5" />
+        </div>
       </div>
     </div>
   );

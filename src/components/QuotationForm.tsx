@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeft, Save, FileText, MessageSquare } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, Save, FileText, MessageSquare, Download } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { Quotation, QuotationItem, Customer } from '../types';
 import { formatCurrency, getTodayISO } from '../utils/formatters';
 import { sendViaWhatsApp } from '../utils/whatsapp';
 import QuotationPDFDocument from '../pdf/QuotationPDF';
 import { pdf } from '@react-pdf/renderer';
+import { createUpiPaymentLink } from '../utils/upi';
 import { createDefaultQuotationItems } from '../utils/quotationTemplate';
 
 interface QuotationFormProps {
@@ -27,7 +28,7 @@ function createCustomItem(srNo: number): QuotationItem {
     id: crypto.randomUUID(),
     srNo,
     descriptionGujarati: '',
-    quantity: 1,
+    quantity: 0,
     price: 0,
     total: 0,
   };
@@ -60,16 +61,7 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
     customerName?: string;
     items?: string;
   }>({});
-
-  // Recalculate totals whenever items change
-  useEffect(() => {
-    setItems((prev) =>
-      prev.map((item) => ({
-        ...item,
-        total: item.quantity * item.price,
-      }))
-    );
-  }, [items]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const subtotal = items.reduce(
     (sum, item) => sum + item.quantity * item.price,
@@ -181,10 +173,28 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
   const generatePDFBlob = async (
     quotation: Quotation
   ): Promise<Blob> => {
+    const upiPaymentLink = profile.upiId
+      ? createUpiPaymentLink(profile.upiId, profile.name, quotation.subtotal)
+      : '';
     const blob = await pdf(
-      <QuotationPDFDocument quotation={quotation} profile={profile} />
+      <QuotationPDFDocument
+        quotation={quotation}
+        profile={profile}
+        upiPaymentLink={upiPaymentLink}
+      />
     ).toBlob();
     return blob;
+  };
+
+  const downloadPDF = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // --- Action handlers ---
@@ -193,43 +203,73 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
     if (!validate()) return;
 
     const quotation = buildQuotation(initialData);
-
+    setIsSubmitting(true);
     if (initialData) {
-      updateQuotation(initialData.id, {
+      void updateQuotation(initialData.id, {
         customer: quotation.customer,
         items: quotation.items,
         subtotal: quotation.subtotal,
         date: quotation.date,
-      });
+      }).finally(() => setIsSubmitting(false));
     } else {
-      addQuotation(quotation);
+      void addQuotation(quotation).finally(() => setIsSubmitting(false));
     }
-
     navigate('/quotation');
   };
 
   const handleGeneratePDF = async () => {
     if (!validate()) return;
+    setIsSubmitting(true);
 
     const quotation = buildQuotation(initialData);
-
-    if (initialData) {
-      updateQuotation(initialData.id, {
-        customer: quotation.customer,
-        items: quotation.items,
-        subtotal: quotation.subtotal,
-        date: quotation.date,
-      });
-    } else {
-      addQuotation(quotation);
-    }
-
     try {
+      if (initialData) {
+        void updateQuotation(initialData.id, {
+          customer: quotation.customer,
+          items: quotation.items,
+          subtotal: quotation.subtotal,
+          date: quotation.date,
+        });
+      } else {
+        void addQuotation(quotation);
+      }
+
       const blob = await generatePDFBlob(quotation);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank');
     } catch (err) {
       console.error('PDF generation failed:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+
+    navigate('/quotation');
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!validate()) return;
+    setIsSubmitting(true);
+
+    const quotation = buildQuotation(initialData);
+    try {
+      if (initialData) {
+        void updateQuotation(initialData.id, {
+          customer: quotation.customer,
+          items: quotation.items,
+          subtotal: quotation.subtotal,
+          date: quotation.date,
+        });
+      } else {
+        void addQuotation(quotation);
+      }
+
+      const blob = await generatePDFBlob(quotation);
+      const fileName = `Quotation_${quotation.quoteNumber}_${quotation.customer.name || 'customer'}.pdf`;
+      downloadPDF(blob, fileName);
+    } catch (err) {
+      console.error('PDF download failed:', err);
+    } finally {
+      setIsSubmitting(false);
     }
 
     navigate('/quotation');
@@ -237,21 +277,21 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
 
   const handleSendWhatsApp = async () => {
     if (!validate()) return;
+    setIsSubmitting(true);
 
     const quotation = buildQuotation(initialData);
-
-    if (initialData) {
-      updateQuotation(initialData.id, {
-        customer: quotation.customer,
-        items: quotation.items,
-        subtotal: quotation.subtotal,
-        date: quotation.date,
-      });
-    } else {
-      addQuotation(quotation);
-    }
-
     try {
+      if (initialData) {
+        void updateQuotation(initialData.id, {
+          customer: quotation.customer,
+          items: quotation.items,
+          subtotal: quotation.subtotal,
+          date: quotation.date,
+        });
+      } else {
+        void addQuotation(quotation);
+      }
+
       const blob = await generatePDFBlob(quotation);
       const fileName = `Quotation_${quotation.quoteNumber}_${quotation.customer.name}.pdf`;
       await sendViaWhatsApp(
@@ -263,6 +303,8 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
       );
     } catch (err) {
       console.error('WhatsApp send failed:', err);
+    } finally {
+      setIsSubmitting(false);
     }
 
     navigate('/quotation');
@@ -404,12 +446,12 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
                       type="number"
                       className="input-field text-center"
                       min={1}
-                      value={item.quantity}
+                      value={item.quantity || ''}
                       onChange={(e) =>
                         handleItemChange(
                           index,
                           'quantity',
-                          Math.max(1, parseInt(e.target.value) || 1)
+                          Math.max(0, parseInt(e.target.value, 10) || 0)
                         )
                       }
                     />
@@ -420,7 +462,7 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
                       type="number"
                       className="input-field text-center"
                       min={0}
-                      value={item.price}
+                      value={item.price || ''}
                       onChange={(e) =>
                         handleItemChange(
                           index,
@@ -496,12 +538,12 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
                     type="number"
                     className="input-field text-center"
                     min={1}
-                    value={item.quantity}
+                    value={item.quantity || ''}
                     onChange={(e) =>
                       handleItemChange(
                         index,
                         'quantity',
-                        Math.max(1, parseInt(e.target.value) || 1)
+                        Math.max(0, parseInt(e.target.value, 10) || 0)
                       )
                     }
                   />
@@ -514,7 +556,7 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
                     type="number"
                     className="input-field text-center"
                     min={0}
-                    value={item.price}
+                    value={item.price || ''}
                     onChange={(e) =>
                       handleItemChange(
                         index,
@@ -560,22 +602,32 @@ export default function QuotationForm({ initialData }: QuotationFormProps) {
       <div className="sticky bottom-16 md:bottom-0 z-40 bg-white border-t border-stone-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] py-3 px-4 -mx-4 -mb-4 rounded-b-none">
         <div className="max-w-5xl mx-auto space-y-2">
           {/* Primary row */}
-          <button onClick={handleSave} className="btn-primary w-full">
+          <button onClick={() => void handleSave()} className="btn-primary w-full" disabled={isSubmitting}>
             <Save size={18} />
-            Save Quotation
+            {isSubmitting ? 'Saving...' : 'Save Quotation'}
           </button>
           {/* Secondary row */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
-              onClick={handleGeneratePDF}
+              onClick={() => void handleGeneratePDF()}
               className="btn-secondary text-sm !py-2.5"
+              disabled={isSubmitting}
             >
               <FileText size={16} />
-              Generate PDF
+              View PDF
             </button>
             <button
-              onClick={handleSendWhatsApp}
+              onClick={() => void handleDownloadPDF()}
+              className="btn-secondary text-sm !py-2.5"
+              disabled={isSubmitting}
+            >
+              <Download size={16} />
+              Download PDF
+            </button>
+            <button
+              onClick={() => void handleSendWhatsApp()}
               className="btn-secondary text-sm !py-2.5 !bg-emerald-50 hover:!bg-emerald-100 active:!bg-emerald-200 !text-emerald-700"
+              disabled={isSubmitting}
             >
               <MessageSquare size={16} />
               Send on WhatsApp

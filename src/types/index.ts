@@ -52,21 +52,28 @@ export interface Quotation {
   createdAt: string;
 }
 
-export interface AppStore {
+export interface AppData {
   profile: Profile;
   bills: Bill[];
   quotations: Quotation[];
-  setProfile: (profile: Partial<Profile>) => void;
-  addBill: (bill: Bill) => void;
-  updateBill: (id: string, updates: Partial<Bill>) => void;
-  deleteBill: (id: string) => void;
-  toggleBillStatus: (id: string) => void;
-  addQuotation: (quotation: Quotation) => void;
-  updateQuotation: (id: string, updates: Partial<Quotation>) => void;
-  deleteQuotation: (id: string) => void;
+}
+
+export interface AppStore extends AppData {
+  isLoading: boolean;
+  isInitialized: boolean;
+  error: string | null;
+  initializeApp: () => Promise<void>;
+  setProfile: (profile: Partial<Profile>) => Promise<void>;
+  addBill: (bill: Bill) => Promise<void>;
+  updateBill: (id: string, updates: Partial<Bill>) => Promise<void>;
+  deleteBill: (id: string) => Promise<void>;
+  toggleBillStatus: (id: string) => Promise<void>;
+  addQuotation: (quotation: Quotation) => Promise<void>;
+  updateQuotation: (id: string, updates: Partial<Quotation>) => Promise<void>;
+  deleteQuotation: (id: string) => Promise<void>;
   getNextBillNumber: () => string;
   getNextQuoteNumber: () => string;
   exportData: () => string;
-  importData: (json: string) => boolean;
-  clearAllData: () => void;
+  importData: (json: string) => Promise<boolean>;
+  clearAllData: () => Promise<void>;
 }

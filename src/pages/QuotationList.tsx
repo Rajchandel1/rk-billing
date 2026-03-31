@@ -16,9 +16,9 @@ export default function QuotationList() {
     setDeleteId(id);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (deleteId) {
-      deleteQuotation(deleteId);
+      await deleteQuotation(deleteId);
       setDeleteId(null);
     }
   };
@@ -69,7 +69,7 @@ export default function QuotationList() {
         title="Delete Quotation"
         message="Are you sure you want to delete this quotation? This action cannot be undone."
         confirmLabel="Delete"
-        onConfirm={confirmDelete}
+        onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleteId(null)}
       />
     </div>

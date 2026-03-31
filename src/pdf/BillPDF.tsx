@@ -36,6 +36,7 @@ interface BillPDFProps {
   bill: Bill;
   profile: Profile;
   qrDataUrl: string;
+  upiPaymentLink: string;
 }
 
 // ── Styles ───────────────────────────────────────────────────────────
@@ -206,6 +207,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1E293B',
   },
+  payLink: {
+    marginTop: 10,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
   footerThankYou: {
     fontSize: 12,
     color: '#64748B',
@@ -226,6 +233,7 @@ export default function BillPDFDocument({
   bill,
   profile,
   qrDataUrl,
+  upiPaymentLink,
 }: BillPDFProps) {
   return (
     <Document>
@@ -325,6 +333,11 @@ export default function BillPDFDocument({
             <Image source={{ uri: qrDataUrl }} style={styles.qrImage} />
             <Text style={styles.qrLabel}>Scan to Pay via UPI</Text>
             <Text style={styles.qrUpi}>{profile.upiId}</Text>
+            {upiPaymentLink ? (
+              <Link src={upiPaymentLink} style={styles.payLink}>
+                Tap here to pay now
+              </Link>
+            ) : null}
           </View>
         ) : null}
 

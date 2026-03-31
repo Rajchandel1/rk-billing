@@ -92,8 +92,8 @@ export default function Dashboard() {
       </div>
 
       {/* Summary Stats */}
-      <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:overflow-visible">
-        <div className="min-w-[200px]">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="min-w-0">
           <StatCard
             title="Bills This Month"
             value={totalBillsThisMonth}
@@ -101,7 +101,7 @@ export default function Dashboard() {
             color="amber"
           />
         </div>
-        <div className="min-w-[200px]">
+        <div className="min-w-0">
           <StatCard
             title="Revenue This Month"
             value={formatCurrency(revenueThisMonth)}
@@ -109,7 +109,7 @@ export default function Dashboard() {
             color="emerald"
           />
         </div>
-        <div className="min-w-[200px]">
+        <div className="min-w-0">
           <StatCard
             title="Pending Payments"
             value={`${pendingPaymentsCount} · ${formatCurrency(pendingPaymentsTotal)}`}
@@ -117,7 +117,7 @@ export default function Dashboard() {
             color="rose"
           />
         </div>
-        <div className="min-w-[200px]">
+        <div className="min-w-0">
           <StatCard
             title="Total Quotations"
             value={totalQuotations}
@@ -237,7 +237,7 @@ export default function Dashboard() {
         confirmLabel="Delete"
         onConfirm={() => {
           if (deleteBillId) {
-            deleteBill(deleteBillId);
+            void deleteBill(deleteBillId);
             setDeleteBillId(null);
           }
         }}
@@ -253,7 +253,7 @@ export default function Dashboard() {
         confirmLabel="Delete"
         onConfirm={() => {
           if (deleteQuotationId) {
-            deleteQuotation(deleteQuotationId);
+            void deleteQuotation(deleteQuotationId);
             setDeleteQuotationId(null);
           }
         }}
